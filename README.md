@@ -29,3 +29,10 @@ Run the automated tests with:
 ```
 
 The test suite checks element lookups, unknown inputs, and expected output.
+
+
+## Connection settings
+
+The script uses the standard PostgreSQL environment variables. By default it connects as `freecodecamp` to the `periodic_table` database. Override these with `PGUSER`, `PGDATABASE`, `PGHOST`, and `PGPORT` when needed. Keep credentials outside the script; use your normal PostgreSQL credential configuration.
+
+The program accepts exactly one atomic number, symbol, or element name. Unknown elements return exit status 1; invalid arguments or database errors return exit status 2.
