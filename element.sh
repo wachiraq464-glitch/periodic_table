@@ -1,13 +1,19 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
-if [[ $# -eq 0 ]]; then
-    echo "Please provide an element as an argument."
+if [[ $# -eq 0 || -z "$1" ]]; then
+    printf '%s\n' "Please provide an element as an argument."
     exit 0
 fi
 
-result=$(psql -X -q -A -t -F '|' \
+if ! command -v psql >/dev/null 2>&1; then
+    printf '%s\n' "psql is required but was not found in PATH." >&2
+    exit 127
+fi
+
+if result=$(psql -X -q -A -t -F '|' \
     -U freecodecamp \
     -d periodic_table \
+    -v ON_ERROR_STOP=1 \
     -v search="$1" <<'SQL'
 SELECT
     e.atomic_number,
@@ -25,13 +31,20 @@ WHERE e.atomic_number::TEXT = :'search'
    OR LOWER(e.name) = LOWER(:'search')
 LIMIT 1;
 SQL
-)
+); then
+    :
+else
+    status=$?
+    printf '%s\n' "Unable to query the periodic_table database." >&2
+    exit "$status"
+fi
 
 if [[ -z "$result" ]]; then
-    echo "I could not find that element in the database."
+    printf '%s\n' "I could not find that element in the database."
     exit 0
 fi
 
 IFS='|' read -r number name symbol type mass melting boiling <<< "$result"
 
-echo "The element with atomic number $number is $name ($symbol). It's a $type, with a mass of $mass amu. $name has a melting point of $melting celsius and a boiling point of $boiling celsius."
+printf "The element with atomic number %s is %s (%s). It's a %s, with a mass of %s amu. %s has a melting point of %s celsius and a boiling point of %s celsius.\n" \
+    "$number" "$name" "$symbol" "$type" "$mass" "$name" "$melting" "$boiling"
