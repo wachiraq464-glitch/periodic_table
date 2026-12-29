@@ -1,14 +1,37 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -u
 
-if [[ $# -eq 0 ]]; then
-    echo "Please provide an element as an argument."
-    exit 0
+usage() {
+    echo "Usage: ./element.sh <atomic-number|symbol|name>"
+}
+
+if [[ $# -ne 1 ]]; then
+    if [[ $# -eq 0 ]]; then
+        echo "Please provide an element as an argument."
+    else
+        echo "Please provide exactly one element argument."
+    fi
+    usage
+    exit 2
+fi
+
+if ! command -v psql >/dev/null 2>&1; then
+    echo "The psql client is required but was not found." >&2
+    exit 2
+fi
+
+query="$1"
+if [[ -z "$query" ]]; then
+    echo "The element argument cannot be empty." >&2
+    usage
+    exit 2
 fi
 
 result=$(psql -X -q -A -t -F '|' \
-    -U freecodecamp \
-    -d periodic_table \
-    -v search="$1" <<'SQL'
+    -v ON_ERROR_STOP=1 \
+    -U "${PGUSER:-freecodecamp}" \
+    -d "${PGDATABASE:-periodic_table}" \
+    -v search="$query" <<'SQL'
 SELECT
     e.atomic_number,
     e.name,
@@ -25,13 +48,17 @@ WHERE e.atomic_number::TEXT = :'search'
    OR LOWER(e.name) = LOWER(:'search')
 LIMIT 1;
 SQL
-)
+) || {
+    echo "Database query failed. Check the PostgreSQL service and connection settings." >&2
+    exit 2
+}
 
 if [[ -z "$result" ]]; then
     echo "I could not find that element in the database."
-    exit 0
+    exit 1
 fi
 
 IFS='|' read -r number name symbol type mass melting boiling <<< "$result"
 
-echo "The element with atomic number $number is $name ($symbol). It's a $type, with a mass of $mass amu. $name has a melting point of $melting celsius and a boiling point of $boiling celsius."
+printf "The element with atomic number %s is %s (%s). It's a %s, with a mass of %s amu. %s has a melting point of %s celsius and a boiling point of %s celsius.\n" \
+    "$number" "$name" "$symbol" "$type" "$mass" "$name" "$melting" "$boiling"
